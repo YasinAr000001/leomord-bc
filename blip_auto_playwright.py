@@ -738,6 +738,8 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 "--disable-gpu",
                 "--no-first-run",
                 "--disable-blink-features=AutomationControlled",
+                "--start-maximized",
+                "--window-size=1920,1080",
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
 
@@ -760,6 +762,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 # Randomize fingerprint per account
                 ua = random.choice(UAS)
                 viewport = random.choice(VIEWPORTS)
+                viewport = {"width": max(viewport["width"], 1280), "height": max(viewport["height"], 720)}
                 timezone = random.choice(TIMEZONES)
                 locale = random.choice(LOCALES)
 
