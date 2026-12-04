@@ -737,8 +737,6 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
                 "--no-first-run",
-                "--no-zygote",
-                "--single-process",
                 "--disable-blink-features=AutomationControlled",
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
