@@ -37,9 +37,89 @@ TMPLUS_DOMS = ["mailto.plus", "fexpost.com", "fexbox.org", "mailbox.in.ua"]
 XPT_VERIFY = "https://blipcards.app/_serverFn"
 
 UAS = [
-    "Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 ]
+
+TIMEZONES = [
+    "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+    "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Rome",
+    "Asia/Tokyo", "Asia/Shanghai", "Asia/Singapore", "Asia/Dubai",
+    "America/Toronto", "America/Vancouver", "Australia/Sydney", "Australia/Melbourne",
+]
+
+LOCALES = [
+    "en-US", "en-GB", "en-CA", "en-AU", "de-DE", "fr-FR", "es-ES", "it-IT",
+    "pt-BR", "ja-JP", "ko-KR", "zh-CN", "zh-TW", "nl-NL", "pl-PL",
+]
+
+VIEWPORTS = [
+    {"width": 1366, "height": 768},
+    {"width": 1920, "height": 1080},
+    {"width": 1440, "height": 900},
+    {"width": 1536, "height": 864},
+    {"width": 1280, "height": 720},
+    {"width": 1600, "height": 900},
+    {"width": 1280, "height": 800},
+    {"width": 1440, "height": 768},
+]
+
+STEALTH_SCRIPT = """
+// Hide webdriver property
+Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+
+// Hide chrome.runtime
+window.chrome = { runtime: {} };
+
+// Mock permissions
+const originalQuery = window.navigator.permissions.query;
+window.navigator.permissions.query = (parameters) => (
+    parameters.name === 'notifications' ?
+    Promise.resolve({ state: Notification.permission }) :
+    originalQuery(parameters)
+);
+
+// Mock plugins
+Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
+
+// Mock languages
+Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+
+// WebGL vendor spoof
+const getParameter = WebGLRenderingContext.prototype.getParameter;
+WebGLRenderingContext.prototype.getParameter = function(parameter) {
+    if (parameter === 37445) return 'Intel Inc.';
+    if (parameter === 37446) return 'Intel Iris OpenGL Engine';
+    return getParameter(parameter);
+};
+
+// Canvas noise
+const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+HTMLCanvasElement.prototype.toDataURL = function(type) {
+    if (type === 'image/png') {
+        const ctx = this.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, this.width, this.height);
+        for (let i = 0; i < imgData.data.length; i += 4) {
+            imgData.data[i] += Math.random() * 2 - 1;
+            imgData.data[i + 1] += Math.random() * 2 - 1;
+            imgData.data[i + 2] += Math.random() * 2 - 1;
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+    return toDataURL.apply(this, arguments);
+};
+
+// Battery API spoof
+navigator.getBattery = () => Promise.resolve({
+    charging: true,
+    chargingTime: 0,
+    dischargingTime: Infinity,
+    level: 1
+});
+"""
 
 # Gmail IMAP for verification codes
 GMAIL_USER = ""
@@ -670,7 +750,7 @@ async def manual_x_username_checkpoint(page, x_username=None):
 async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
     """Main automation loop"""
     async with async_playwright() as p:
-        # Launch browser
+        # Launch browser with stealth args
         browser = await p.chromium.launch(
             headless=headless,
             args=[
@@ -681,6 +761,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 "--no-first-run",
                 "--no-zygote",
                 "--single-process",
+                "--disable-blink-features=AutomationControlled",
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
 
@@ -700,11 +781,26 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 password = rnd(pw_len)
                 x_username = f"user{rnd(8)}"  # random X username
 
+                # Randomize fingerprint per account
+                ua = random.choice(UAS)
+                viewport = random.choice(VIEWPORTS)
+                timezone = random.choice(TIMEZONES)
+                locale = random.choice(LOCALES)
+
                 # Create NEW context per account (isolated cookies/storage)
                 context = await browser.new_context(
-                    user_agent=random.choice(UAS),
-                    viewport={"width": 1280, "height": 720},
+                    user_agent=ua,
+                    viewport=viewport,
+                    timezone_id=timezone,
+                    locale=locale,
+                    device_scale_factor=random.choice([1, 1.25, 1.5, 2]),
+                    is_mobile=False,
+                    has_touch=False,
+                    permissions=[],
                 )
+
+                # Inject stealth script
+                await context.add_init_script(STEALTH_SCRIPT)
 
                 # Create page for this account
                 page = await context.new_page()
