@@ -688,6 +688,7 @@ async def signup_account(page, code, email, password, x_username=None):
 async def manual_x_username_checkpoint(page, x_username=None):
     """Auto-fill X username if provided; otherwise wait for manual entry."""
     username_selector = (
+        '#blip-x-username, input[name="xUsername"], input[id="blip-x-username"], '
         'input[name*="username" i], input[id*="username" i], '
         'input[placeholder*="username" i], input[aria-label*="username" i], '
         'input[name*="handle" i], input[id*="handle" i], '
