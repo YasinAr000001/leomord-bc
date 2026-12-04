@@ -701,17 +701,34 @@ async def manual_x_username_checkpoint(page, x_username=None):
         return True
 
     fields = page.locator(username_selector)
+    count = await fields.count()
+    log(f"X username checkpoint: found {count} matching fields")
 
     if x_username:
         # Auto-fill the username
-        for index in range(await fields.count()):
+        for index in range(count):
             field = fields.nth(index)
-            if await field.is_visible():
-                await field.fill(x_username)
-                log(f"Auto-filled X username: {x_username}")
-                await page.wait_for_timeout(500)
-                return True
-        log("X username field found but not visible for filling", "WARN")
+            try:
+                is_visible = await field.is_visible()
+                is_enabled = await field.is_enabled()
+                tag = await field.evaluate("el => el.tagName")
+                type_attr = await field.get_attribute("type")
+                placeholder = await field.get_attribute("placeholder")
+                name_attr = await field.get_attribute("name")
+                id_attr = await field.get_attribute("id")
+                log(f"  Field {index}: visible={is_visible}, enabled={is_enabled}, tag={tag}, type={type_attr}, placeholder={placeholder}, name={name_attr}, id={id_attr}")
+                if is_visible and is_enabled:
+                    await field.fill(x_username)
+                    log(f"Auto-filled X username: {x_username}")
+                    await page.wait_for_timeout(500)
+                    # Verify it was filled
+                    val = await field.input_value()
+                    log(f"  Verified filled value: {val}")
+                    return True
+            except Exception as e:
+                log(f"  Field {index} error: {e}", "DEBUG")
+                continue
+        log("X username field found but not visible/enabled for filling", "WARN")
         return True
 
     # Fallback: wait for manual entry (original behavior)
