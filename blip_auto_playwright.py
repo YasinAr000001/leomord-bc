@@ -684,11 +684,6 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
 
-        context = await browser.new_context(
-            user_agent=random.choice(UAS),
-            viewport={"width": 1280, "height": 720},
-        )
-
         stats = {"ok": 0, "fail": 0}
         n = 0
 
@@ -704,6 +699,12 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 pw_len = random.choice([16, 18, 20])
                 password = rnd(pw_len)
                 x_username = f"user{rnd(8)}"  # random X username
+
+                # Create NEW context per account (isolated cookies/storage)
+                context = await browser.new_context(
+                    user_agent=random.choice(UAS),
+                    viewport={"width": 1280, "height": 720},
+                )
 
                 # Create page for this account
                 page = await context.new_page()
@@ -726,6 +727,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                     log(f"[{n}] ✗ Error: {e}", "ERROR")
                 finally:
                     await page.close()
+                    await context.close()
 
                 # Check target
                 if target > 0 and stats["ok"] >= target:
