@@ -686,7 +686,7 @@ async def signup_account(page, code, email, password, x_username=None):
         return False
 
 async def manual_x_username_checkpoint(page, x_username=None):
-    """Auto-fill X username if provided; otherwise wait for manual entry."""
+    """Auto-fill X username and click Save/Continue buttons."""
     username_selector = (
         '#blip-x-username, input[name="xUsername"], input[id="blip-x-username"], '
         'input[name*="username" i], input[id*="username" i], '
@@ -712,24 +712,44 @@ async def manual_x_username_checkpoint(page, x_username=None):
             try:
                 is_visible = await field.is_visible()
                 is_enabled = await field.is_enabled()
-                tag = await field.evaluate("el => el.tagName")
-                type_attr = await field.get_attribute("type")
-                placeholder = await field.get_attribute("placeholder")
-                name_attr = await field.get_attribute("name")
-                id_attr = await field.get_attribute("id")
-                log(f"  Field {index}: visible={is_visible}, enabled={is_enabled}, tag={tag}, type={type_attr}, placeholder={placeholder}, name={name_attr}, id={id_attr}")
                 if is_visible and is_enabled:
                     await field.fill(x_username)
                     log(f"Auto-filled X username: {x_username}")
                     await page.wait_for_timeout(500)
-                    # Verify it was filled
                     val = await field.input_value()
                     log(f"  Verified filled value: {val}")
-                    return True
+                    break
             except Exception as e:
                 log(f"  Field {index} error: {e}", "DEBUG")
                 continue
-        log("X username field found but not visible/enabled for filling", "WARN")
+
+        # Click "Save X" button
+        log("Clicking Save X button...")
+        save_clicked = await wait_and_click(
+            page,
+            ['button:has-text("Save X")', 'button:has-text("Save x")', 'button:has-text("Save")'],
+            timeout=15000,
+            description="Save X button"
+        )
+        if not save_clicked:
+            log("Save X button not found, trying Continue button...", "WARN")
+        
+        await page.wait_for_timeout(2000)
+
+        # Click "Continue" button
+        log("Clicking Continue button...")
+        continue_clicked = await wait_and_click(
+            page,
+            ['button:has-text("Continue")', 'button:has-text("Next")', 'button:has-text("Proceed")'],
+            timeout=15000,
+            description="Continue button"
+        )
+        if continue_clicked:
+            log("Continue button clicked, waiting for navigation...")
+            await page.wait_for_timeout(3000)
+        else:
+            log("Continue button not found, may have auto-navigated", "WARN")
+
         return True
 
     # Fallback: wait for manual entry (original behavior)
