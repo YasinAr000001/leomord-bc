@@ -254,7 +254,7 @@ class AltchaSolver:
 
             if widget is None:
                 log("No visible Altcha widget found; " + "; ".join(diagnostics), "ERROR")
-                raise SystemExit(1)
+                return False
 
             try:
                 await widget.screenshot(path="/tmp/blip-altcha-widget.png")
@@ -285,11 +285,9 @@ class AltchaSolver:
                 except Exception:
                     pass
                 await asyncio.sleep(0.5)
-        except SystemExit:
-            raise
         except Exception as e:
-            log(f"Manual CAPTCHA handling failed; stopping this run: {e}", "ERROR")
-            raise SystemExit(1)
+            log(f"Manual CAPTCHA handling failed; skipping this account: {e}", "ERROR")
+            return False
 # ============================================================
 # UTILITIES
 # ============================================================
@@ -498,8 +496,8 @@ async def signup_account(page, code, email, password):
             description="landing-page Join whitelist CTA",
         )
         if not landing_cta_opened:
-            log("Landing-page Join whitelist CTA not found; stopping this run.", "ERROR")
-            raise SystemExit(1)
+            log("Landing-page Join whitelist CTA not found; skipping this account.", "ERROR")
+            return False
         await page.wait_for_timeout(1200)
         await dump_page_info(page, "page_load")
 
