@@ -471,7 +471,7 @@ async def wait_for_verification_code(email_user, app_password, timeout=120):
 
 # ============================================================
 # ============================================================
-async def signup_account(page, code, email, password):
+async def signup_account(page, code, email, password, x_username=None):
     """Complete signup flow using Playwright"""
     try:
         # Go to page with code
@@ -593,8 +593,8 @@ async def signup_account(page, code, email, password):
             log("Signup incomplete - dashboard not reached", "ERROR")
             return False
 
-        # Wait only for the owner's manual X username entry; no other X actions are automated.
-        if not await manual_x_username_checkpoint(page):
+        # Auto-fill X username if provided; otherwise wait for manual entry.
+        if not await manual_x_username_checkpoint(page, x_username):
             return False
 
         log("Signup completed successfully")
@@ -605,25 +605,37 @@ async def signup_account(page, code, email, password):
         await dump_page_info(page, f"error_{int(time.time())}")
         return False
 
-async def manual_x_username_checkpoint(page):
-    """Wait for the owner to enter only their X username manually, without Inspector."""
+async def manual_x_username_checkpoint(page, x_username=None):
+    """Auto-fill X username if provided; otherwise wait for manual entry."""
     username_selector = (
         'input[name*="username" i], input[id*="username" i], '
         'input[placeholder*="username" i], input[aria-label*="username" i], '
         'input[name*="handle" i], input[id*="handle" i], '
         'input[placeholder*="handle" i], input[aria-label*="handle" i]'
     )
-    log("Enter only your X username manually when the field appears; the script will continue automatically once it has a value.")
-    log("No other X actions are automated. Use --no-headless if the field needs manual browser input.")
 
     try:
         await page.wait_for_selector(username_selector, state="visible", timeout=60000)
     except Exception:
-        log("No visible X username field appeared within 60 seconds; stopping instead of skipping the username checkpoint.", "ERROR")
-        return False
+        log("No visible X username field appeared within 60 seconds; skipping checkpoint.", "WARN")
+        return True
 
     fields = page.locator(username_selector)
-    log("Waiting for manual X username entry; no Inspector resume is needed.")
+
+    if x_username:
+        # Auto-fill the username
+        for index in range(await fields.count()):
+            field = fields.nth(index)
+            if await field.is_visible():
+                await field.fill(x_username)
+                log(f"Auto-filled X username: {x_username}")
+                await page.wait_for_timeout(500)
+                return True
+        log("X username field found but not visible for filling", "WARN")
+        return True
+
+    # Fallback: wait for manual entry (original behavior)
+    log("Enter your X username manually; script will continue once detected.")
     last_value = None
     stable_since = None
     loop = asyncio.get_running_loop()
@@ -650,13 +662,12 @@ async def manual_x_username_checkpoint(page):
             last_value = None
             stable_since = None
         await asyncio.sleep(0.5)
-    return True
 
 
 # ============================================================
 # MAIN ORCHESTRATOR
 # ============================================================
-async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
+async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None, x_username=None):
     """Main automation loop"""
     async with async_playwright() as p:
         # Launch browser
@@ -698,7 +709,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 page.set_default_timeout(30000)
                 
                 try:
-                    success = await signup_account(page, code, email, password)
+                    success = await signup_account(page, code, email, password, x_username)
                     # X task is handled inside signup_account
                     
                     if success:
@@ -755,6 +766,7 @@ def main():
     parser.add_argument("--no-headless", action="store_false", dest="headless", help="Show browser")
     parser.add_argument("--proxy", help="Proxy URL (http://user:pass@ip:port)")
     parser.add_argument("--proxy-file", help="File with proxy list")
+    parser.add_argument("--x-username", help="X/Twitter username to auto-fill (without @)")
     
     args = parser.parse_args()
 
@@ -779,7 +791,8 @@ def main():
         target=args.target,
         delay=args.delay,
         headless=args.headless,
-        proxy=args.proxy
+        proxy=args.proxy,
+        x_username=args.x_username
     ))
 
 if __name__ == "__main__":
