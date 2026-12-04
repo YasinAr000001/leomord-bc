@@ -151,6 +151,22 @@ CODE_SELECTORS = [
     'input[id*="code" i]',
     'input[placeholder*="verification" i]',
     'input[placeholder*="Verification" i]',
+    'input[placeholder*="otp" i]',
+    'input[placeholder*="OTP" i]',
+    'input[placeholder*="pin" i]',
+    'input[placeholder*="PIN" i]',
+    'input[placeholder*="authenticate" i]',
+    'input[placeholder*="confirm" i]',
+    'input[name*="otp" i]',
+    'input[id*="otp" i]',
+    'input[name*="pin" i]',
+    'input[id*="pin" i]',
+    'input[autocomplete="one-time-code"]',
+    'input[autocomplete="otp"]',
+    'input[inputmode="numeric"]',
+    'input[maxlength="6"]',
+    'input[data-testid*="code" i]',
+    'input[data-testid*="otp" i]',
 ]
 
 # Send code button selectors
