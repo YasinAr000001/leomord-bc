@@ -712,6 +712,12 @@ async def manual_x_username_checkpoint(page, x_username=None):
             try:
                 is_visible = await field.is_visible()
                 is_enabled = await field.is_enabled()
+                tag = await field.evaluate("el => el.tagName")
+                type_attr = await field.get_attribute("type")
+                placeholder = await field.get_attribute("placeholder")
+                name_attr = await field.get_attribute("name")
+                id_attr = await field.get_attribute("id")
+                log(f"  Field {index}: visible={is_visible}, enabled={is_enabled}, tag={tag}, type={type_attr}, placeholder={placeholder}, name={name_attr}, id={id_attr}")
                 if is_visible and is_enabled:
                     await field.fill(x_username)
                     log(f"Auto-filled X username: {x_username}")
@@ -722,6 +728,9 @@ async def manual_x_username_checkpoint(page, x_username=None):
             except Exception as e:
                 log(f"  Field {index} error: {e}", "DEBUG")
                 continue
+        else:
+            log("No visible/enabled X username field found to fill", "ERROR")
+            return False
 
         # Click "Save X" button
         log("Clicking Save X button...")
