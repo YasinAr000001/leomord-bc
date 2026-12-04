@@ -667,7 +667,7 @@ async def manual_x_username_checkpoint(page, x_username=None):
 # ============================================================
 # MAIN ORCHESTRATOR
 # ============================================================
-async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None, x_username=None):
+async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
     """Main automation loop"""
     async with async_playwright() as p:
         # Launch browser
@@ -703,6 +703,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None, x_usern
                 email = f"user{rnd(10)}@gmail.com"
                 pw_len = random.choice([16, 18, 20])
                 password = rnd(pw_len)
+                x_username = f"user{rnd(8)}"  # random X username
 
                 # Create page for this account
                 page = await context.new_page()
@@ -766,7 +767,6 @@ def main():
     parser.add_argument("--no-headless", action="store_false", dest="headless", help="Show browser")
     parser.add_argument("--proxy", help="Proxy URL (http://user:pass@ip:port)")
     parser.add_argument("--proxy-file", help="File with proxy list")
-    parser.add_argument("--x-username", help="X/Twitter username to auto-fill (without @)")
     
     args = parser.parse_args()
 
@@ -791,8 +791,7 @@ def main():
         target=args.target,
         delay=args.delay,
         headless=args.headless,
-        proxy=args.proxy,
-        x_username=args.x_username
+        proxy=args.proxy
     ))
 
 if __name__ == "__main__":
