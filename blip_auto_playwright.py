@@ -628,7 +628,7 @@ async def signup_account(page, code, email, password, x_username=None):
             return False
         await page.wait_for_timeout(500)
 
-        # Step 3: Click "Join whitelist" - this triggers code field to appear
+        # Step 3: Click "Join whitelist" - then proceed to X username
         log("Clicking Join whitelist...")
         clicked = await wait_and_click(page, JOIN_SELECTORS, timeout=10000, description="Join button")
         if not clicked:
@@ -636,60 +636,10 @@ async def signup_account(page, code, email, password, x_username=None):
             log("Join button not found", "ERROR")
             return False
         log("Clicked Join whitelist")
-        await page.wait_for_timeout(3000)
+        await page.wait_for_timeout(4000)
         await dump_page_info(page, "after_join_click")
 
-        # Step 4: Wait for code field to appear, then wait for code via Gmail IMAP
-        log("Waiting for code field to appear...")
-        code_field = await wait_for_element(page, CODE_SELECTORS, timeout=10000, description="code field")
-        if not code_field:
-            await dump_page_info(page, "code_field_not_appeared")
-            log("Code field did not appear after clicking Join", "ERROR")
-            return False
-        
-        log("Code field appeared, waiting for verification code via Gmail IMAP...")
-        code = await wait_for_verification_code(GMAIL_USER, GMAIL_APP_PASS, timeout=120)
-        if code:
-            log(f"Filling verification code: {code}")
-            filled = await wait_and_fill(page, CODE_SELECTORS, code, timeout=15000, description="verification code")
-            if not filled:
-                await dump_page_info(page, "code_not_found")
-                log("Code input field not found", "ERROR")
-                return False
-            await page.wait_for_timeout(500)
-        else:
-            log("Could not get verification code", "ERROR")
-            return False
-
-        # Step 5: Submit
-        log("Clicking submit...")
-        clicked = await wait_and_click(page, SUBMIT_SELECTORS, timeout=10000, description="Submit button")
-        if not clicked:
-            await dump_page_info(page, "submit_not_found")
-            log("Submit button not found", "ERROR")
-            return False
-
-        # Wait for signup to complete - MUST reach dashboard
-        log("Waiting for signup completion...")
-        signup_completed = False
-        try:
-            await page.wait_for_url("**/dashboard**", timeout=45000)
-            await page.wait_for_timeout(3000)
-            signup_completed = True
-        except:
-            # Check if we're already on dashboard
-            if "dashboard" in page.url or await page.locator('text="Dashboard"').is_visible(timeout=5000):
-                log("Already on dashboard")
-                signup_completed = True
-            else:
-                log(f"Signup did not complete - dashboard not reached. Current URL: {page.url}", "ERROR")
-                await dump_page_info(page, "signup_failed")
-        
-        if not signup_completed:
-            log("Signup incomplete - dashboard not reached", "ERROR")
-            return False
-
-        # Auto-fill X username if provided; otherwise wait for manual entry.
+        # Auto-fill X username
         if not await manual_x_username_checkpoint(page, x_username):
             return False
 
