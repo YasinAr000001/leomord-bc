@@ -702,80 +702,45 @@ async def signup_account(page, code, email, password, x_username=None):
         return False
 
 async def manual_x_username_checkpoint(page, x_username=None):
-    """Auto-fill X username and click Save/Continue buttons."""
-    username_selector = (
-        '#blip-x-username, input[name="xUsername"], input[id="blip-x-username"], '
-        'input[name*="username" i], input[id*="username" i], '
-        'input[placeholder*="username" i], input[aria-label*="username" i], '
-        'input[name*="handle" i], input[id*="handle" i], '
-        'input[placeholder*="handle" i], input[aria-label*="handle" i]'
-    )
+    """Auto-fill X username using get_by_placeholder and click Save X button."""
+    
+    if not x_username:
+        log("No X username provided, skipping auto-fill.", "WARN")
+        return True
 
     try:
-        await page.wait_for_selector(username_selector, state="visible", timeout=60000)
-    except Exception:
-        log("No visible X username field appeared within 60 seconds; skipping checkpoint.", "WARN")
-        return True
-
-    fields = page.locator(username_selector)
-    count = await fields.count()
-    log(f"X username checkpoint: found {count} matching fields")
-
-    if x_username:
-        # Auto-fill the username
-        for index in range(count):
-            field = fields.nth(index)
-            try:
-                is_visible = await field.is_visible()
-                is_enabled = await field.is_enabled()
-                tag = await field.evaluate("el => el.tagName")
-                type_attr = await field.get_attribute("type")
-                placeholder = await field.get_attribute("placeholder")
-                name_attr = await field.get_attribute("name")
-                id_attr = await field.get_attribute("id")
-                log(f"  Field {index}: visible={is_visible}, enabled={is_enabled}, tag={tag}, type={type_attr}, placeholder={placeholder}, name={name_attr}, id={id_attr}")
-                if is_visible and is_enabled:
-                    await field.fill(x_username)
-                    log(f"Auto-filled X username: {x_username}")
-                    await page.wait_for_timeout(500)
-                    val = await field.input_value()
-                    log(f"  Verified filled value: {val}")
-                    break
-            except Exception as e:
-                log(f"  Field {index} error: {e}", "DEBUG")
-                continue
-        else:
-            log("No visible/enabled X username field found to fill", "ERROR")
-            return False
-
-        # Click "Save X" button
-        log("Clicking Save X button...")
-        save_clicked = await wait_and_click(
-            page,
-            ['button:has-text("Save X")', 'button:has-text("Save x")', 'button:has-text("Save")'],
-            timeout=15000,
-            description="Save X button"
-        )
-        if not save_clicked:
-            log("Save X button not found, trying Continue button...", "WARN")
+        log("Waiting for X username field (placeholder @yourname)...")
+        x_field = page.get_by_placeholder("@yourname")
+        await x_field.wait_for(state="visible", timeout=15000)
         
+        log(f"Auto-filling X username: {x_username}")
+        await x_field.fill(x_username)
+        await page.wait_for_timeout(500)
+        val = await x_field.input_value()
+        log(f"Verified filled value: {val}")
+
+        log("Clicking Save X button...")
+        save_btn = page.get_by_role("button", name="Save X")
+        await save_btn.wait_for(state="visible", timeout=15000)
+        await save_btn.click()
+        log("Save X button clicked")
         await page.wait_for_timeout(2000)
 
-        # Click "Continue" button
         log("Clicking Continue button...")
-        continue_clicked = await wait_and_click(
-            page,
-            ['button:has-text("Continue")', 'button:has-text("Next")', 'button:has-text("Proceed")'],
-            timeout=15000,
-            description="Continue button"
-        )
-        if continue_clicked:
-            log("Continue button clicked, waiting for navigation...")
+        continue_btn = page.get_by_role("button", name="Continue")
+        try:
+            await continue_btn.wait_for(state="visible", timeout=10000)
+            await continue_btn.click()
+            log("Continue button clicked")
             await page.wait_for_timeout(3000)
-        else:
-            log("Continue button not found, may have auto-navigated", "WARN")
+        except Exception:
+            log("Continue button not found or not visible, may have auto-navigated", "WARN")
 
         return True
+
+    except Exception as e:
+        log(f"X username auto-fill failed: {e}", "ERROR")
+        return False
 
     # Fallback: wait for manual entry (original behavior)
     log("Enter your X username manually; script will continue once detected.")
