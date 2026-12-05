@@ -785,19 +785,8 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 page = await context.new_page()
                 page.set_default_timeout(30000)
                 
-                # Ensure viewport size is applied (fixes small window for subsequent accounts)
+                # Ensure viewport size is applied (fixes small window for all accounts)
                 await page.set_viewport_size({"width": 1920, "height": 1080})
-                
-                # Use CDP to set window bounds (for headless=False)
-                if not headless:
-                    try:
-                        cdp = await context.new_cdp_session(page)
-                        await cdp.send("Browser.setWindowBounds", {
-                            "windowId": 1,
-                            "bounds": {"width": 1920, "height": 1080, "windowState": "maximized"}
-                        })
-                    except Exception:
-                        pass  # CDP may fail in some environments, viewport is primary fix
                 
                 try:
                     success = await signup_account(page, code, email, password, x_username)
