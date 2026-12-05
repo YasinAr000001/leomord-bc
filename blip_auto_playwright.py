@@ -761,8 +761,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
 
                 # Randomize fingerprint per account
                 ua = random.choice(UAS)
-                viewport = random.choice(VIEWPORTS)
-                viewport = {"width": max(viewport["width"], 1280), "height": max(viewport["height"], 720)}
+                viewport = {"width": 1920, "height": 1080}
                 timezone = random.choice(TIMEZONES)
                 locale = random.choice(LOCALES)
 
@@ -772,7 +771,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                     viewport=viewport,
                     timezone_id=timezone,
                     locale=locale,
-                    device_scale_factor=random.choice([1, 1.25, 1.5, 2]),
+                    device_scale_factor=1.0,
                     is_mobile=False,
                     has_touch=False,
                     permissions=[],
