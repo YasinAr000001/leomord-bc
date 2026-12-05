@@ -728,7 +728,7 @@ async def manual_x_username_checkpoint(page, x_username=None):
 async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
     """Main automation loop"""
     async with async_playwright() as p:
-        # Launch browser with stealth args
+        # Launch browser with stealth args - let browser handle window size naturally
         browser = await p.chromium.launch(
             headless=headless,
             args=[
@@ -738,8 +738,6 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 "--disable-gpu",
                 "--no-first-run",
                 "--disable-blink-features=AutomationControlled",
-                "--window-position=0,0",
-                "--window-size=1920,1080",
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
 
@@ -759,19 +757,16 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 password = rnd(pw_len)
                 x_username = f"user{rnd(8)}"  # random X username
 
-                # Randomize fingerprint per account
+                # Randomize fingerprint per account (no forced viewport)
                 ua = random.choice(UAS)
-                viewport = {"width": 1920, "height": 1080}
                 timezone = random.choice(TIMEZONES)
                 locale = random.choice(LOCALES)
 
-                # Create NEW context per account (isolated cookies/storage)
+                # Create NEW context per account (isolated cookies/storage) - let browser default
                 context = await browser.new_context(
                     user_agent=ua,
-                    viewport=viewport,
                     timezone_id=timezone,
                     locale=locale,
-                    device_scale_factor=1.0,
                     is_mobile=False,
                     has_touch=False,
                     permissions=[],
@@ -783,9 +778,6 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 # Create page for this account
                 page = await context.new_page()
                 page.set_default_timeout(30000)
-                
-                # Ensure viewport size is applied (fixes small window for all accounts)
-                await page.set_viewport_size({"width": 1920, "height": 1080})
                 
                 try:
                     success = await signup_account(page, code, email, password, x_username)
