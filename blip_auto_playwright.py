@@ -738,7 +738,7 @@ async def run_auto(code, target=0, delay=6.0, headless=True, proxy=None):
                 "--disable-gpu",
                 "--no-first-run",
                 "--disable-blink-features=AutomationControlled",
-                "--start-maximized",
+                "--window-position=0,0",
                 "--window-size=1920,1080",
             ] + ([f"--proxy-server={proxy}"] if proxy else [])
         )
